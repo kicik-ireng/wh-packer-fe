@@ -3,7 +3,7 @@
 import React from 'react';
 import { Table, Button, Space, Popconfirm, Tag } from 'antd';
 import type { TableProps } from 'antd/es/table';
-import { EditOutlined, DeleteOutlined } from '@ant-design/icons';
+import { EditOutlined, DeleteOutlined, AuditOutlined } from '@ant-design/icons';
 import { getColumnSearchProps } from '@/src/app/components/table/columnSearch';
 import GoldenArrowAction from '@/src/app/components/GoldenArrowAction';
 
@@ -21,6 +21,8 @@ export interface Incoming4r {
   kppNp: string;
   qtyPlan: number;
   qtyActual?: number;
+  qtyDiterimaFisik?: number | null;
+  hasDiscrepancy?: boolean;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
@@ -31,6 +33,7 @@ interface DataTableProps {
   onSelectRow: (record: Incoming4r | undefined) => void;
   onEdit: (record: Incoming4r) => void;
   onDelete: (id: number) => void;
+  onVerifyDiscrepancy?: (record: Incoming4r) => void;
   canUpdate: boolean;
   canDelete: boolean;
 }
@@ -42,6 +45,7 @@ export default function DataTable({
   onSelectRow,
   onEdit,
   onDelete,
+  onVerifyDiscrepancy,
   canUpdate,
   canDelete,
 }: DataTableProps) {
@@ -115,13 +119,55 @@ export default function DataTable({
       render: (val) => <Tag color="default">{val}</Tag>,
     },
     {
-      title: 'Qty Plan',
+      title: 'Qty Plan (SJ)',
       dataIndex: 'qtyPlan',
       key: 'qtyPlan',
-      width: 100,
+      width: 110,
       align: 'right',
       sorter: (a, b) => (a.qtyPlan || 0) - (b.qtyPlan || 0),
       render: (val: number) => <span className="font-semibold">{val?.toLocaleString('id-ID')}</span>,
+    },
+    {
+      title: 'Qty Fisik Riil',
+      key: 'qtyDiterimaFisik',
+      width: 140,
+      align: 'right',
+      render: (_, record) => {
+        const fisik = record.qtyDiterimaFisik;
+        if (fisik === undefined || fisik === null) {
+          return (
+            <span style={{ color: '#94a3b8', fontSize: 12 }}>
+              {record.qtyPlan?.toLocaleString('id-ID')} <Tag color="default">Belum Verif</Tag>
+            </span>
+          );
+        }
+        const diff = (record.qtyPlan || 0) - fisik;
+        if (diff > 0) {
+          return (
+            <div>
+              <span style={{ fontWeight: 700, color: '#dc2626' }}>{fisik.toLocaleString('id-ID')}</span>
+              <br />
+              <Tag color="error" style={{ fontSize: 10, padding: '0 4px' }}>Kurang {diff} pcs</Tag>
+            </div>
+          );
+        }
+        if (diff < 0) {
+          return (
+            <div>
+              <span style={{ fontWeight: 700, color: '#2563eb' }}>{fisik.toLocaleString('id-ID')}</span>
+              <br />
+              <Tag color="processing" style={{ fontSize: 10, padding: '0 4px' }}>Lebih {Math.abs(diff)} pcs</Tag>
+            </div>
+          );
+        }
+        return (
+          <div>
+            <span style={{ fontWeight: 700, color: '#16a34a' }}>{fisik.toLocaleString('id-ID')}</span>
+            <br />
+            <Tag color="success" style={{ fontSize: 10, padding: '0 4px' }}>Sesuai</Tag>
+          </div>
+        );
+      },
     },
     {
       title: 'Qty Actual',
@@ -161,6 +207,16 @@ export default function DataTable({
       align: 'center',
       render: (_, record) => (
         <Space size="small">
+          <Button
+            type="text"
+            size="small"
+            icon={<AuditOutlined style={{ color: '#0284c7' }} />}
+            onClick={(e) => {
+              e.stopPropagation();
+              onVerifyDiscrepancy?.(record);
+            }}
+            title="Verifikasi Fisik / Catat Ketidaksesuaian"
+          />
           {canUpdate && (
             <Button
               type="text"
@@ -228,7 +284,7 @@ export default function DataTable({
         })}
         pagination={{
           defaultPageSize: 15,
-          pageSizeOptions: ['15', '30', '50', '100'],
+          pageSizeOptions: ['15', '25', '50', '100'],
           showSizeChanger: true,
           showTotal: (total, range) => `${range[0]}-${range[1]} dari ${total} data`,
         }}

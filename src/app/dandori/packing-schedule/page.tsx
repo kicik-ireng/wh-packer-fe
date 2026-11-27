@@ -36,6 +36,8 @@ import {
   ScheduleOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { bffRequest } from "@/src/lib/client-api";
+import ModalProductionPlanner from "./_components/ModalProductionPlanner";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -94,6 +96,7 @@ export default function DandoriPackingSchedulePage() {
   const [incoming4R, setIncoming4R] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [plannerModalOpen, setPlannerModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<DandoriSchedule | null>(null);
   const [selectedType, setSelectedType] = useState<"2R" | "4R">("2R");
 
@@ -104,11 +107,11 @@ export default function DandoriPackingSchedulePage() {
     const dateStr = selectedDate.format("YYYY-MM-DD");
     try {
       const [dashRes, schedRes, mpRes, in2rRes, in4rRes] = await Promise.all([
-        fetch(`http://10.10.10.5:5055/dandori-schedule/dashboard?date=${dateStr}`).then((r) => r.json()),
-        fetch(`http://10.10.10.5:5055/dandori-schedule?date=${dateStr}`).then((r) => r.json()),
-        fetch("http://10.10.10.5:5055/manpower").then((r) => r.json()),
-        fetch("http://10.10.10.5:5055/incoming2r").then((r) => r.json()).catch(() => []),
-        fetch("http://10.10.10.5:5055/incoming4r").then((r) => r.json()).catch(() => []),
+        bffRequest<any>(`dandori-schedule/dashboard?date=${dateStr}`).catch(() => ({ lines: [] })),
+        bffRequest<any>(`dandori-schedule?date=${dateStr}`).catch(() => []),
+        bffRequest<any>("manpower").catch(() => []),
+        bffRequest<any>("incoming2r").catch(() => []),
+        bffRequest<any>("incoming4r").catch(() => []),
       ]);
 
       if (dashRes && dashRes.lines) {
@@ -203,20 +206,18 @@ export default function DandoriPackingSchedulePage() {
       };
 
       if (editingItem) {
-        const res = await fetch(`http://10.10.10.5:5055/dandori-schedule/${editingItem.id}`, {
+        await bffRequest(`dandori-schedule/${editingItem.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Gagal mengupdate schedule");
         message.success("Schedule Line berhasil diperbarui");
       } else {
-        const res = await fetch("http://10.10.10.5:5055/dandori-schedule", {
+        await bffRequest("dandori-schedule", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("Gagal membuat schedule");
         message.success("Schedule Line berhasil dibuat! Operator sekarang dapat input.");
       }
 
@@ -229,10 +230,9 @@ export default function DandoriPackingSchedulePage() {
 
   const handleDelete = async (id: number) => {
     try {
-      const res = await fetch(`http://10.10.10.5:5055/dandori-schedule/${id}`, {
+      await bffRequest(`dandori-schedule/${id}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Gagal menghapus schedule");
       message.success("Schedule berhasil dihapus");
       fetchData();
     } catch (err: any) {
@@ -377,9 +377,9 @@ export default function DandoriPackingSchedulePage() {
   ];
 
   return (
-    <div className="p-4 space-y-6 max-w-7xl mx-auto">
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }} className="space-y-3">
       {/* Top Header Card */}
-      <Card className="shadow-sm border-gray-200">
+      <Card size="small" className="shadow-sm border-gray-200" style={{ flexShrink: 0 }}>
         <div className="flex orientation-col md:flex-row justify-between items-center gap-4">
           <div>
             <div className="flex items-center orientation-row gap-2">
@@ -403,8 +403,16 @@ export default function DandoriPackingSchedulePage() {
             <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading}>
               Refresh
             </Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenCreate()}>
-              Buat Perintah Kerja
+            <Button
+              type="primary"
+              style={{ background: '#0284c7', borderColor: '#0284c7' }}
+              icon={<PartitionOutlined />}
+              onClick={() => setPlannerModalOpen(true)}
+            >
+              Production Planner (Split PR)
+            </Button>
+            <Button icon={<PlusOutlined />} onClick={() => handleOpenCreate()}>
+              Manual Schedule
             </Button>
           </div>
         </div>
@@ -429,13 +437,12 @@ export default function DandoriPackingSchedulePage() {
               <Col xs={24} sm={12} md={6} key={line.lineNo}>
                 <Card
                   size="small"
-                  className={`h-full border transition-all hover:shadow-md ${
-                    hasTask
+                  className={`h-full border transition-all hover:shadow-md ${hasTask
                       ? line.status === "COMPLETED"
                         ? "border-green-400 bg-green-50/20"
                         : "border-blue-400 bg-blue-50/20"
                       : "border-gray-200 bg-gray-50/40"
-                  }`}
+                    }`}
                   title={
                     <div className="flex justify-between items-center">
                       <div className="flex items-center gap-1.5">
@@ -444,8 +451,8 @@ export default function DandoriPackingSchedulePage() {
                             !hasTask
                               ? "default"
                               : line.status === "COMPLETED"
-                              ? "success"
-                              : "processing"
+                                ? "success"
+                                : "processing"
                           }
                         />
                         <span className="font-bold text-gray-800">Line 0{line.lineNo}</span>
@@ -455,8 +462,8 @@ export default function DandoriPackingSchedulePage() {
                           !hasTask
                             ? "default"
                             : line.status === "COMPLETED"
-                            ? "success"
-                            : "cyan"
+                              ? "success"
+                              : "cyan"
                         }
                       >
                         {line.statusLabel}
@@ -536,6 +543,7 @@ export default function DandoriPackingSchedulePage() {
 
       {/* Schedule Table */}
       <Card
+        size="small"
         title={
           <div className="flex items-center gap-2">
             <AppstoreOutlined className="text-blue-600" />
@@ -543,14 +551,23 @@ export default function DandoriPackingSchedulePage() {
           </div>
         }
         className="shadow-sm border-gray-200"
+        style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        bodyStyle={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 12 }}
       >
         <Table
           dataSource={schedules}
           columns={columns}
           rowKey="id"
           loading={loading}
-          pagination={{ pageSize: 10 }}
-          size="middle"
+          pagination={{
+            defaultPageSize: 15,
+            pageSizeOptions: ['15', '25', '50', '100'],
+            showSizeChanger: true,
+            showTotal: (total, range) => `${range[0]}-${range[1]} dari ${total} data`,
+          }}
+          size="small"
+          className="small-table"
+          scroll={{ x: 'max-content', y: 'calc(100vh - 460px)' }}
         />
       </Card>
 
@@ -739,6 +756,17 @@ export default function DandoriPackingSchedulePage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      <ModalProductionPlanner
+        open={plannerModalOpen}
+        onCancel={() => setPlannerModalOpen(false)}
+        onSuccess={() => {
+          setPlannerModalOpen(false);
+          fetchData();
+        }}
+        selectedDate={selectedDate}
+        manpowerList={manpowerList}
+      />
     </div>
   );
 }

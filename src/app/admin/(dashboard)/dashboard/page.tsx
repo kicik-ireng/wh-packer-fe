@@ -19,13 +19,12 @@ import {
   ContainerOutlined,
   TeamOutlined,
   ExclamationCircleOutlined,
-  DownloadOutlined,
   CarOutlined,
   ClockCircleOutlined,
   CheckCircleFilled,
   CloseCircleFilled,
-  ToolOutlined,
-  UserOutlined,
+  ScheduleOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import {
   ResponsiveContainer,
@@ -47,6 +46,91 @@ import { bffRequest } from "@/src/lib/client-api";
 
 const numberFormatter = new Intl.NumberFormat("en-US");
 const chartColors = ["#4c6a85", "#6f8da4", "#93a8b8", "#b4c3cd", "#d0dbe1", "#3a4e61"];
+
+interface AdminDashboardData {
+  kpi: {
+    totalPart2R: number;
+    totalPart4R: number;
+    totalParts: number;
+    totalStock2R: number;
+    totalStock4R: number;
+    totalStock: number;
+    outOfStockCount: number;
+    lowStockCount: number;
+    todayPacked2R: number;
+    todayPacked4R: number;
+    todayPackedTotal: number;
+    todayPlanTotal: number;
+    fulfillmentRate: number;
+    activeLinesCount: number;
+    totalLines: number;
+    todayDeliveryCount: number;
+    todayDeliveredQty: number;
+    openProblemsCount: number;
+    todayDowntimeMinutes: number;
+    pendingOpnamesCount: number;
+  };
+  priority: {
+    key: string;
+    label: string;
+    detail: string;
+    value: number;
+    tone: "danger" | "warning" | "neutral";
+  }[];
+  trends: {
+    date: string;
+    label: string;
+    dayName: string;
+    packed2R: number;
+    packed4R: number;
+    packedTotal: number;
+    deliveredQty: number;
+  }[];
+  stockDistribution: {
+    Name: string;
+    Code: string;
+    Type: string;
+    Total: number;
+  }[];
+  customerDistribution: {
+    Name: string;
+    Total: number;
+  }[];
+  recentPacking: {
+    id: number;
+    lineNo: string;
+    packingReqNo: string;
+    customerPartNo: string;
+    explannerNo: string;
+    type: string;
+    qtyPlan: number;
+    qtyActualPacking: number;
+    jamMulai: string;
+    jamSelesai: string;
+    status: string;
+    pic: string;
+    createdAt: string;
+  }[];
+  recentProblems: {
+    id: number;
+    problemItem: string;
+    pic: string;
+    menit: number;
+    slOrDl: string;
+    status: string;
+    keterangan: string;
+    createdAt: string;
+  }[];
+  recentDeliveries: {
+    id: number;
+    noDo: string;
+    customer: string;
+    driver: string;
+    itemCount: number;
+    totalQty: number;
+    date: string;
+  }[];
+}
 
 function PriorityMetric({
   icon,
@@ -119,7 +203,7 @@ function DistributionDonut({
                   ))}
                 </Pie>
                 <Tooltip
-                  formatter={(metric) => [numberFormatter.format(Number(metric)), "Units"]}
+                  formatter={(metric) => [numberFormatter.format(Number(metric)), "PCS"]}
                   contentStyle={{
                     borderRadius: 6,
                     borderColor: "#d9dddf",
@@ -130,7 +214,7 @@ function DistributionDonut({
             </ResponsiveContainer>
             <div className="dashboard-donut-total">
               <strong>{numberFormatter.format(total)}</strong>
-              <span>total units</span>
+              <span>total pcs</span>
             </div>
           </div>
           <div className="dashboard-donut-legend">
@@ -154,174 +238,26 @@ export default function AdminDashboardPage() {
   const { session } = useVuteqSso();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<AdminDashboardData | null>(null);
 
-  const [stats, setStats] = useState({
-    manpower: 0,
-    totalReports: 0,
-    approvedCount: 0,
-    pendingCount: 0,
-    rejectedCount: 0,
-    problems: 0,
-    incoming2R: 0,
-    incoming4R: 0,
-    trucks: 0,
-    drivers: 0,
-  });
-
-  const [dailyTrend, setDailyTrend] = useState<{ Month: string; Approved: number; Total: number }[]>([]);
-  const [topStockData, setTopStockData] = useState<{ Name: string; Total: number }[]>([]);
-  const [recentEntries, setRecentEntries] = useState<any[]>([]);
-  const [recentProblems, setRecentProblems] = useState<any[]>([]);
-
-  const loadData = useCallback(async () => {
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [
-        manpowerData,
-        packingData,
-        problemsData,
-        incoming2RData,
-        incoming4RData,
-        stock2RData,
-        stock4RData,
-        trucksData,
-        driversData,
-      ] = await Promise.all([
-        bffRequest<any[]>("manpower").catch(() => []),
-        bffRequest<any[]>("packing-report").catch(() => []),
-        bffRequest<any[]>("production-problem").catch(() => []),
-        bffRequest<any[]>("incoming2r").catch(() => []),
-        bffRequest<any[]>("incoming4r").catch(() => []),
-        bffRequest<any[]>("stock/2r").catch(() => []),
-        bffRequest<any[]>("stock/4r").catch(() => []),
-        bffRequest<any[]>("truck").catch(() => []),
-        bffRequest<any[]>("driver").catch(() => []),
-      ]);
-
-      const mpList = Array.isArray(manpowerData) ? manpowerData : (manpowerData as any)?.data || [];
-      const packingList = Array.isArray(packingData) ? packingData : (packingData as any)?.data || [];
-      const probList = Array.isArray(problemsData) ? problemsData : (problemsData as any)?.data || [];
-      const in2List = Array.isArray(incoming2RData) ? incoming2RData : (incoming2RData as any)?.data || [];
-      const in4List = Array.isArray(incoming4RData) ? incoming4RData : (incoming4RData as any)?.data || [];
-      const st2List = Array.isArray(stock2RData) ? stock2RData : (stock2RData as any)?.data || [];
-      const st4List = Array.isArray(stock4RData) ? stock4RData : (stock4RData as any)?.data || [];
-      const trList = Array.isArray(trucksData) ? trucksData : (trucksData as any)?.data || [];
-      const drList = Array.isArray(driversData) ? driversData : (driversData as any)?.data || [];
-
-      const allEntries = packingList.flatMap((report: any) =>
-        (report.entries || []).map((entry: any) => ({
-          ...entry,
-          tanggalPacking: report.tanggalPacking,
-          lineNo: report.lineNo,
-          customerName: report.customerName,
-        }))
-      );
-
-      let approved = 0;
-      let pending = 0;
-      let rejected = 0;
-      const dailyMap = new Map<string, { approved: number; total: number }>();
-
-      allEntries.forEach((entry: any) => {
-        const dateStr = entry.tanggalPacking
-          ? dayjs(entry.tanggalPacking).format("YYYY-MM-DD")
-          : dayjs().format("YYYY-MM-DD");
-        const current = dailyMap.get(dateStr) || { approved: 0, total: 0 };
-        current.total += 1;
-
-        if (entry.status === "APPROVED") {
-          approved += 1;
-          current.approved += 1;
-        } else if (entry.status === "PENDING") {
-          pending += 1;
-        } else if (entry.status === "REJECTED") {
-          rejected += 1;
-        }
-        dailyMap.set(dateStr, current);
-      });
-
-      setStats({
-        manpower: mpList.length,
-        totalReports: allEntries.length,
-        approvedCount: approved,
-        pendingCount: pending,
-        rejectedCount: rejected,
-        problems: probList.length,
-        incoming2R: in2List.length,
-        incoming4R: in4List.length,
-        trucks: trList.length,
-        drivers: drList.length,
-      });
-
-      // Daily Trend (sorted last 14 records)
-      const trendArray = Array.from(dailyMap.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .slice(-14)
-        .map(([date, val]) => ({
-          Month: dayjs(date).format("DD MMM"),
-          Approved: val.approved,
-          Total: val.total,
-        }));
-      setDailyTrend(trendArray);
-
-      // Top Stocks
-      let combinedStock: { Name: string; Total: number }[] = [];
-      st2List.forEach((s: any) => {
-        combinedStock.push({
-          Name: s.part2r?.model || s.part2r?.oeNo || "2R Part",
-          Total: Number(s.totalStock || 0),
-        });
-      });
-      st4List.forEach((s: any) => {
-        combinedStock.push({
-          Name: s.part4r?.model || s.part4r?.oeNo || "4R Part",
-          Total: Number(s.totalStock || 0),
-        });
-      });
-
-      const sortedStocks = combinedStock
-        .sort((a, b) => b.Total - a.Total)
-        .slice(0, 6)
-        .map((item) => ({
-          Name: item.Name.length > 14 ? item.Name.substring(0, 14) + "..." : item.Name,
-          Total: item.Total,
-        }));
-      setTopStockData(sortedStocks);
-
-      // Recent entries & problems
-      setRecentEntries(allEntries.slice(0, 6));
-      setRecentProblems(probList.slice(0, 6));
+      const res = await bffRequest<AdminDashboardData>("dashboard-admin");
+      setData(res);
     } catch (err: any) {
-      setError(err?.message || "Gagal memuat data dashboard");
+      setError(err?.message || "Gagal memuat data admin dashboard");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadDashboard();
+  }, [loadDashboard]);
 
-  const currentYear = dayjs().year();
-  const efficiency = stats.totalReports
-    ? Math.round((stats.approvedCount / stats.totalReports) * 100)
-    : 0;
-
-  const approvalDonutData = useMemo(() => [
-    { Name: "Approved", Total: stats.approvedCount },
-    { Name: "Pending", Total: stats.pendingCount },
-    { Name: "Rejected", Total: stats.rejectedCount },
-  ], [stats.approvedCount, stats.pendingCount, stats.rejectedCount]);
-
-  const incomingDonutData = useMemo(() => [
-    { Name: "Incoming 2R", Total: stats.incoming2R },
-    { Name: "Incoming 4R", Total: stats.incoming4R },
-  ], [stats.incoming2R, stats.incoming4R]);
-
-  const attentionTotal = stats.problems + stats.pendingCount;
-
-  if (loading && !stats.totalReports && !stats.manpower) {
+  if (loading && !data) {
     return (
       <div className="dashboard-loading">
         <Skeleton active paragraph={{ rows: 14 }} />
@@ -329,18 +265,48 @@ export default function AdminDashboardPage() {
     );
   }
 
+  const kpi = data?.kpi || {
+    totalPart2R: 0,
+    totalPart4R: 0,
+    totalParts: 0,
+    totalStock2R: 0,
+    totalStock4R: 0,
+    totalStock: 0,
+    outOfStockCount: 0,
+    lowStockCount: 0,
+    todayPacked2R: 0,
+    todayPacked4R: 0,
+    todayPackedTotal: 0,
+    todayPlanTotal: 0,
+    fulfillmentRate: 0,
+    activeLinesCount: 0,
+    totalLines: 8,
+    todayDeliveryCount: 0,
+    todayDeliveredQty: 0,
+    openProblemsCount: 0,
+    todayDowntimeMinutes: 0,
+    pendingOpnamesCount: 0,
+  };
+
+  const priorityItems = data?.priority || [];
+  const trends = data?.trends || [];
+  const stockDist = data?.stockDistribution || [];
+  const recentPacking = data?.recentPacking || [];
+  const recentProblems = data?.recentProblems || [];
+
   return (
     <main className="dashboard-page">
+      {/* Header */}
       <header className="dashboard-heading">
         <div>
           <h1>Warehouse operations overview</h1>
-          <p>Current packing throughput, inventory health, and operational flow.</p>
+          <p>Monitoring real-time throughput packing, kesehatan stok, dan kelancaran operasional lini.</p>
         </div>
-        <AntTooltip title="Refresh dashboard data">
+        <AntTooltip title="Segarkan data dashboard">
           <Button
             icon={<ReloadOutlined spin={loading} />}
             loading={loading}
-            onClick={loadData}
+            onClick={loadDashboard}
           >
             Refresh
           </Button>
@@ -352,7 +318,7 @@ export default function AdminDashboardPage() {
           className="dashboard-inline-alert"
           type="warning"
           showIcon
-          message="Showing last available data"
+          message="Menampilkan data terakhir yang tersedia"
           description={error}
         />
       ) : null}
@@ -364,121 +330,109 @@ export default function AdminDashboardPage() {
             <ContainerOutlined />
           </span>
           <div>
-            <span className="dashboard-summary__label">Packing output</span>
-            <strong>{numberFormatter.format(stats.totalReports)}</strong>
-            <span className="dashboard-summary__caption">verified & recorded items</span>
+            <span className="dashboard-summary__label">Output Packing Hari Ini</span>
+            <strong>{numberFormatter.format(kpi.todayPackedTotal)} PCS</strong>
+            <span className="dashboard-summary__caption">
+              2R: {numberFormatter.format(kpi.todayPacked2R)} pcs | 4R: {numberFormatter.format(kpi.todayPacked4R)} pcs
+            </span>
           </div>
         </div>
 
         <div className="dashboard-summary__health">
           <div className="dashboard-summary__health-copy">
-            <span>Operational efficiency</span>
-            <strong>{efficiency}%</strong>
+            <span>Pencapaian Target Hari Ini</span>
+            <strong>{kpi.fulfillmentRate}%</strong>
           </div>
           <Progress
-            percent={efficiency}
+            percent={kpi.fulfillmentRate}
             showInfo={false}
             strokeColor="#4c6a85"
             trailColor="#dce5ea"
           />
-          <small>{numberFormatter.format(stats.pendingCount)} pending entries need verification</small>
+          <small>
+            {numberFormatter.format(kpi.todayPackedTotal)} dari target {numberFormatter.format(kpi.todayPlanTotal)} pcs
+          </small>
         </div>
 
         <div className="dashboard-summary__facts">
           <div>
-            <span>Active manpower</span>
-            <strong>{numberFormatter.format(stats.manpower)}</strong>
+            <span>Line Packing Aktif</span>
+            <strong>{kpi.activeLinesCount} / {kpi.totalLines} Line</strong>
           </div>
           <div>
-            <span>Total incoming PR</span>
-            <strong>{numberFormatter.format(stats.incoming2R + stats.incoming4R)}</strong>
+            <span>Pengiriman / DO Hari Ini</span>
+            <strong>{numberFormatter.format(kpi.todayDeliveryCount)} DO</strong>
           </div>
           <div>
-            <span>Line issues</span>
-            <strong className={stats.problems ? "dashboard-text-danger" : ""}>
-              {numberFormatter.format(stats.problems)}
+            <span>Kendala / Downtime</span>
+            <strong className={kpi.todayDowntimeMinutes > 0 ? "dashboard-text-danger" : ""}>
+              {numberFormatter.format(kpi.todayDowntimeMinutes)} Min
             </strong>
           </div>
         </div>
       </section>
 
-      {/* Needs Attention Grid */}
+      {/* Needs Attention Priority Grid */}
       <section aria-labelledby="attention-heading">
         <div className="dashboard-section-heading">
           <div>
-            <h2 id="attention-heading">Needs attention</h2>
-            <p>Operational bottlenecks and activities requiring direct follow-up.</p>
+            <h2 id="attention-heading">Prioritas Perhatian Operasional</h2>
+            <p>Hambatan lini produksi dan aktivitas inventaris yang memerlukan tindak lanjut.</p>
           </div>
-          <span>{numberFormatter.format(attentionTotal)} open priority items</span>
+          <span>
+            {numberFormatter.format(kpi.openProblemsCount + kpi.outOfStockCount + kpi.lowStockCount)} item prioritas
+          </span>
         </div>
         <div className="dashboard-priority-grid">
-          <PriorityMetric
-            icon={<ExclamationCircleOutlined />}
-            label="Production problems"
-            value={stats.problems}
-            detail="Issues reported on line"
-            tone={stats.problems > 0 ? "danger" : "neutral"}
-          />
-          <PriorityMetric
-            icon={<ClockCircleOutlined />}
-            label="Pending packing"
-            value={stats.pendingCount}
-            detail="Awaiting verification"
-            tone={stats.pendingCount > 0 ? "warning" : "neutral"}
-          />
-          <PriorityMetric
-            icon={<CloseCircleFilled />}
-            label="Rejected entries"
-            value={stats.rejectedCount}
-            detail="Requires correction"
-            tone={stats.rejectedCount > 0 ? "danger" : "neutral"}
-          />
-          <PriorityMetric
-            icon={<DownloadOutlined />}
-            label="Incoming batches"
-            value={stats.incoming2R + stats.incoming4R}
-            detail="2R & 4R delivery logs"
-            tone="neutral"
-          />
-          <PriorityMetric
-            icon={<CarOutlined />}
-            label="Truck fleet"
-            value={stats.trucks}
-            detail="Registered transport units"
-            tone="neutral"
-          />
-          <PriorityMetric
-            icon={<TeamOutlined />}
-            label="Driver pool"
-            value={stats.drivers}
-            detail="Ready drivers on call"
-            tone="neutral"
-          />
+          {priorityItems.map((item) => (
+            <PriorityMetric
+              key={item.key}
+              icon={
+                item.key === "openProblems" ? (
+                  <ExclamationCircleOutlined />
+                ) : item.key === "outOfStock" ? (
+                  <CloseCircleFilled />
+                ) : item.key === "lowStock" ? (
+                  <WarningOutlined />
+                ) : item.key === "pendingOpnames" ? (
+                  <ClockCircleOutlined />
+                ) : item.key === "deliveriesToday" ? (
+                  <CarOutlined />
+                ) : (
+                  <ScheduleOutlined />
+                )
+              }
+              label={item.label}
+              value={item.value}
+              detail={item.detail}
+              tone={item.tone}
+            />
+          ))}
         </div>
       </section>
 
-      {/* Trend & Stock Charts */}
+      {/* Charts Row: 7-Day Trend & Top Stock Distribution */}
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={16}>
           <Card
             className="dashboard-card"
             title={
               <div className="dashboard-card-title">
-                <span>Output packing throughput ({currentYear})</span>
-                <small>Daily approved output volumes vs total entries</small>
+                <span>Tren Output Packing & Pengiriman (7 Hari Terakhir)</span>
+                <small>Volume packing aktual harian (2R & 4R) dibandingkan pemenuhan pengiriman (DO)</small>
               </div>
             }
           >
-            {dailyTrend.length ? (
+            {trends.length ? (
               <>
                 <ResponsiveContainer width="100%" height={280}>
                   <ComposedChart
-                    data={dailyTrend}
+                    data={trends}
                     margin={{ top: 12, right: 8, left: -18, bottom: 0 }}
                   >
                     <CartesianGrid stroke="#e6ebee" vertical={false} />
                     <XAxis
-                      dataKey="Month"
+                      dataKey="label"
                       tickLine={false}
                       axisLine={false}
                       fontSize={11}
@@ -491,6 +445,7 @@ export default function AdminDashboardPage() {
                       fontSize={11}
                     />
                     <Tooltip
+                      formatter={(val, name) => [numberFormatter.format(Number(val)), String(name)]}
                       contentStyle={{
                         borderRadius: 6,
                         borderColor: "#d9dddf",
@@ -498,124 +453,77 @@ export default function AdminDashboardPage() {
                       }}
                     />
                     <Bar
-                      name="Approved"
-                      dataKey="Approved"
+                      name="Packing 2R"
+                      dataKey="packed2R"
+                      stackId="a"
                       fill="#4c6a85"
+                      radius={[0, 0, 0, 0]}
+                      maxBarSize={28}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      name="Packing 4R"
+                      dataKey="packed4R"
+                      stackId="a"
+                      fill="#8ca3b5"
                       radius={[3, 3, 0, 0]}
                       maxBarSize={28}
                       isAnimationActive={false}
                     />
                     <Line
                       type="monotone"
-                      name="Total Entries"
-                      dataKey="Total"
+                      name="Delivery / DO"
+                      dataKey="deliveredQty"
                       stroke="#d08b3e"
-                      strokeWidth={2}
-                      dot={{ r: 3, fill: "#d08b3e" }}
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: "#d08b3e" }}
                       isAnimationActive={false}
                     />
                   </ComposedChart>
                 </ResponsiveContainer>
                 <div className="dashboard-chart-legend">
                   <span>
-                    <i />
-                    Approved output
+                    <i style={{ background: "#4c6a85" }} />
+                    Packing 2R
                   </span>
                   <span>
-                    <i className="dashboard-legend-secondary" />
-                    Total entries
+                    <i style={{ background: "#8ca3b5" }} />
+                    Packing 4R
+                  </span>
+                  <span>
+                    <i style={{ background: "#d08b3e", height: 2 }} />
+                    Delivery DO (Qty)
                   </span>
                 </div>
               </>
             ) : (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No packing throughput records"
+                description="Belum ada riwayat packing 7 hari terakhir"
               />
             )}
           </Card>
         </Col>
 
         <Col xs={24} xl={8}>
-          <Card
-            className="dashboard-card"
-            title={
-              <div className="dashboard-card-title">
-                <span>Top finished goods stock</span>
-                <small>Highest volume parts currently held in warehouse</small>
-              </div>
-            }
-          >
-            {topStockData.length ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart
-                  data={topStockData}
-                  layout="vertical"
-                  margin={{ top: 8, right: 18, left: 8, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="#eef1f3" horizontal={false} />
-                  <XAxis type="number" hide />
-                  <YAxis
-                    type="category"
-                    dataKey="Name"
-                    width={88}
-                    tickLine={false}
-                    axisLine={false}
-                    fontSize={11}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "#f3f6f7" }}
-                    contentStyle={{ borderRadius: 6, borderColor: "#d9dddf" }}
-                  />
-                  <Bar
-                    dataKey="Total"
-                    name="Stock Units"
-                    radius={[0, 3, 3, 0]}
-                    fill={chartColors[0]}
-                    maxBarSize={22}
-                    isAnimationActive={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No stock records available"
-              />
-            )}
-          </Card>
-        </Col>
-      </Row>
-
-      {/* Donut Distributions */}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={12}>
           <DistributionDonut
-            title="Incoming delivery mix"
-            subtitle="Distribution of 2R vs 4R incoming PR documents"
-            items={incomingDonutData}
-            emptyText="No incoming data"
-          />
-        </Col>
-        <Col xs={24} xl={12}>
-          <DistributionDonut
-            title="Packing approval distribution"
-            subtitle="Status ratio across all submitted packing logs"
-            items={approvalDonutData}
-            emptyText="No approval data"
+            title="Komposisi Stok Barang Jadi"
+            subtitle="Part dengan kuantitas stok tertinggi di gudang"
+            items={stockDist}
+            emptyText="Tidak ada data stok"
           />
         </Col>
       </Row>
 
       {/* Operational Activity Tables */}
       <Row gutter={[16, 16]}>
-        <Col xs={24} xl={12}>
+        <Col xs={24} xl={14}>
           <Card
             className="dashboard-card dashboard-table-card"
             title={
               <div className="dashboard-card-title">
-                <span>Recent packing transactions</span>
-                <small>Latest activities submitted from packing stations</small>
+                <span>Transaksi Packing Terbaru</span>
+                <small>Aktivitas pencatatan terbaru dari lini packing</small>
               </div>
             }
           >
@@ -624,8 +532,8 @@ export default function AdminDashboardPage() {
               className="small-table"
               pagination={false}
               rowKey={(row) => String(row.id || Math.random())}
-              dataSource={recentEntries}
-              locale={{ emptyText: "No recent packing activity" }}
+              dataSource={recentPacking}
+              locale={{ emptyText: "Belum ada aktivitas packing terbaru" }}
               columns={[
                 {
                   title: "PR / Part No",
@@ -633,26 +541,53 @@ export default function AdminDashboardPage() {
                   render: (val, row) => (
                     <div className="dashboard-table-primary">
                       <strong>{String(val || row.customerPartNo || `ID #${row.id}`)}</strong>
-                      <small>{String(row.customerName || "Customer")}</small>
+                      <small>Part: {String(row.customerPartNo || "—")}</small>
                     </div>
                   ),
                 },
                 {
                   title: "Line",
                   dataIndex: "lineNo",
-                  width: 90,
-                  render: (line) => String(line || "—"),
+                  width: 80,
+                  render: (line) => (
+                    <Tag color="blue" style={{ margin: 0 }}>
+                      Line {String(line || "—")}
+                    </Tag>
+                  ),
+                },
+                {
+                  title: "Tipe",
+                  dataIndex: "type",
+                  width: 65,
+                  align: "center",
+                  render: (t) => (
+                    <Tag color={t === "4R" ? "geekblue" : "purple"} style={{ margin: 0 }}>
+                      {String(t || "2R")}
+                    </Tag>
+                  ),
                 },
                 {
                   title: "Actual Qty",
                   dataIndex: "qtyActualPacking",
-                  width: 95,
-                  render: (qty) => `${numberFormatter.format(Number(qty || 0))} PCS`,
+                  width: 100,
+                  align: "right",
+                  render: (qty) => (
+                    <strong className="text-slate-700">
+                      {numberFormatter.format(Number(qty || 0))} PCS
+                    </strong>
+                  ),
+                },
+                {
+                  title: "PIC",
+                  dataIndex: "pic",
+                  ellipsis: true,
+                  render: (p) => <span className="text-xs text-slate-600">{p}</span>,
                 },
                 {
                   title: "Status",
                   dataIndex: "status",
                   width: 95,
+                  align: "center",
                   render: (status) => (
                     <Tag
                       color={
@@ -662,8 +597,9 @@ export default function AdminDashboardPage() {
                           ? "error"
                           : "warning"
                       }
+                      style={{ margin: 0 }}
                     >
-                      {String(status || "—")}
+                      {String(status || "PENDING")}
                     </Tag>
                   ),
                 },
@@ -672,13 +608,13 @@ export default function AdminDashboardPage() {
           </Card>
         </Col>
 
-        <Col xs={24} xl={12}>
+        <Col xs={24} xl={10}>
           <Card
             className="dashboard-card dashboard-table-card"
             title={
               <div className="dashboard-card-title">
-                <span>Production problems log</span>
-                <small>Most recent operational delays and issues</small>
+                <span>Log Kendala Produksi (Downtime)</span>
+                <small>Catatan hambatan operasional dan penanggung jawab</small>
               </div>
             }
           >
@@ -688,41 +624,47 @@ export default function AdminDashboardPage() {
               pagination={false}
               rowKey={(row) => String(row.id || Math.random())}
               dataSource={recentProblems}
-              locale={{ emptyText: "No operational problems recorded" }}
+              locale={{ emptyText: "Tidak ada kendala operasional aktif" }}
               columns={[
                 {
-                  title: "Problem Item",
+                  title: "Kendala",
                   dataIndex: "problemItem",
                   render: (item, row) => (
                     <div className="dashboard-table-primary">
-                      <strong>{String(item || "Unspecified issue")}</strong>
-                      <small>{String(row.actionPlan || row.problemDescription || "Under review")}</small>
+                      <strong>{String(item || "Kendala operasional")}</strong>
+                      <small>PIC: {String(row.pic || "—")}</small>
                     </div>
                   ),
                 },
                 {
-                  title: "Line",
-                  dataIndex: "lineNo",
-                  width: 90,
-                  render: (line) => String(line || "—"),
+                  title: "Durasi",
+                  dataIndex: "menit",
+                  width: 85,
+                  align: "right",
+                  render: (time) => (
+                    <span className="font-semibold text-rose-600">{time || 0} min</span>
+                  ),
                 },
                 {
-                  title: "Duration",
-                  dataIndex: "totalLostTime",
-                  width: 95,
-                  render: (time) => `${time || 0} min`,
+                  title: "Tipe",
+                  dataIndex: "slOrDl",
+                  width: 75,
+                  align: "center",
+                  render: (val) => <Tag color="default">{val || "DL"}</Tag>,
                 },
                 {
                   title: "Status",
                   dataIndex: "status",
-                  width: 95,
+                  width: 90,
+                  align: "center",
                   render: (status) => (
                     <Tag
                       color={
-                        status === "SOLVED" || status === "CLOSED"
+                        status === "SOLVED" || status === "CLOSED" || status === "SELESAI"
                           ? "success"
-                          : "warning"
+                          : "error"
                       }
+                      style={{ margin: 0 }}
                     >
                       {String(status || "OPEN")}
                     </Tag>

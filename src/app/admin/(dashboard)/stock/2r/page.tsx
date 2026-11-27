@@ -17,6 +17,7 @@ import ButtonToolbar from '@/src/app/components/ButtonToolbar';
 import DataTable, { type Stock2R } from './_components/data-table';
 import ModalUpdate from './_components/modal-update';
 import ModalImport from './_components/modal-import';
+import ModalStockAdjustSO from '@/src/app/components/ModalStockAdjustSO';
 import ModalStockCard from '@/src/app/components/ModalStockCard';
 
 export default function Stock2RPage() {
@@ -25,6 +26,7 @@ export default function Stock2RPage() {
   const [selectedItem, setSelectedItem] = useState<Stock2R | undefined>(undefined);
   const [openUpdate, setOpenUpdate] = useState(false);
   const [openImport, setOpenImport] = useState(false);
+  const [openAdjustSO, setOpenAdjustSO] = useState(false);
   const [openStockCard, setOpenStockCard] = useState(false);
   const [cardPart, setCardPart] = useState<{ id: number; name: string } | null>(null);
 
@@ -120,10 +122,22 @@ export default function Stock2RPage() {
             enable={canUpdate}
           />
           <ButtonToolbar
-            title="Download Template"
+            title="Download Template 2R"
             icon={<DownloadOutlined />}
             onClick={handleDownloadTemplate}
             enable={canRead}
+          />
+          <ButtonToolbar
+            title="Export All (2R & 4R)"
+            icon={<DownloadOutlined />}
+            onClick={() => window.open(withBasePath('/api/proxy/stock/export/all'), '_blank')}
+            enable={canRead}
+          />
+          <ButtonToolbar
+            title="Adjust SO (2R & 4R)"
+            icon={<UploadOutlined />}
+            onClick={() => setOpenAdjustSO(true)}
+            enable={canUpdate}
           />
         </ToolbarWrapper>
       </div>
@@ -178,6 +192,15 @@ export default function Stock2RPage() {
         type="2r"
         partId={cardPart?.id}
         partName={cardPart?.name}
+      />
+
+      <ModalStockAdjustSO
+        open={openAdjustSO}
+        onCancel={() => setOpenAdjustSO(false)}
+        onSuccess={() => {
+          setOpenAdjustSO(false);
+          fetchData();
+        }}
       />
     </div>
   );

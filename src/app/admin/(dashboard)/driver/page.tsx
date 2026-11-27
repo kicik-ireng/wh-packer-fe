@@ -7,9 +7,11 @@ import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
+  FileExcelOutlined,
 } from '@ant-design/icons';
 import { useVuteqSso } from '@vuteq/sso-client-react/react';
 import { bffRequest } from '@/src/lib/client-api';
+import { withBasePath } from '@/src/lib/base-path';
 import ToolbarWrapper from '@/src/app/components/ToolbarWrapper';
 import ButtonToolbar from '@/src/app/components/ButtonToolbar';
 import DataTable, { type Driver } from './_components/data-table';
@@ -124,6 +126,13 @@ export default function DriverPage() {
             enable={Boolean(selectedItem) && canDelete}
             danger
           />
+          {isAdmin && (
+            <ButtonToolbar
+              title="Export Master Data"
+              icon={<FileExcelOutlined />}
+              onClick={() => window.open(withBasePath('/api/proxy/master-data/export/all'), '_blank')}
+            />
+          )}
         </ToolbarWrapper>
       </div>
 

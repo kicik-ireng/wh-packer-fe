@@ -8,9 +8,11 @@ import {
   EditOutlined,
   DeleteOutlined,
   QrcodeOutlined,
+  FileExcelOutlined,
 } from '@ant-design/icons';
 import { useVuteqSso } from '@vuteq/sso-client-react/react';
 import { bffRequest } from '@/src/lib/client-api';
+import { withBasePath } from '@/src/lib/base-path';
 import ToolbarWrapper from '@/src/app/components/ToolbarWrapper';
 import ButtonToolbar from '@/src/app/components/ButtonToolbar';
 import DataTable, { type Manpower } from './_components/data-table';
@@ -132,6 +134,13 @@ export default function ManpowerPage() {
             onClick={() => setOpenQR(true)}
             enable={Boolean(selectedItem)}
           />
+          {isAdmin && (
+            <ButtonToolbar
+              title="Export Master Data"
+              icon={<FileExcelOutlined />}
+              onClick={() => window.open(withBasePath('/api/proxy/master-data/export/all'), '_blank')}
+            />
+          )}
         </ToolbarWrapper>
       </div>
 

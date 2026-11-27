@@ -22,7 +22,9 @@ import {
   EditOutlined,
   DeleteOutlined,
   UserOutlined,
+  FileExcelOutlined,
 } from '@ant-design/icons';
+import { withBasePath } from '@/src/lib/base-path';
 import { useVuteqSso } from '@vuteq/sso-client-react/react';
 import { bffRequest } from '@/src/lib/client-api';
 import ToolbarWrapper from '@/src/app/components/ToolbarWrapper';
@@ -274,6 +276,13 @@ export default function UserAccountsPage() {
             enable={Boolean(selectedItem) && isAdmin}
             danger
           />
+          {isAdmin && (
+            <ButtonToolbar
+              title="Export Master Data"
+              icon={<FileExcelOutlined />}
+              onClick={() => window.open(withBasePath('/api/proxy/master-data/export/all'), '_blank')}
+            />
+          )}
         </ToolbarWrapper>
       </div>
 
@@ -304,7 +313,7 @@ export default function UserAccountsPage() {
           })}
           pagination={{
             defaultPageSize: 15,
-            pageSizeOptions: ['15', '30', '50', '100'],
+            pageSizeOptions: ['15', '25', '50', '100'],
             showSizeChanger: true,
             showTotal: (total, range) => `${range[0]}-${range[1]} dari ${total} data`,
           }}

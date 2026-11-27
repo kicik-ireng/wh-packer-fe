@@ -37,6 +37,9 @@ import {
   ScheduleOutlined,
   BellOutlined,
   InfoCircleOutlined,
+  SwapOutlined,
+  HistoryOutlined,
+  FileExcelOutlined,
 } from '@ant-design/icons';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
@@ -113,6 +116,14 @@ export default function AntdSidebarLayout({
 
   const userRole = (session?.roles?.[0] as string) || (session?.attributes?.RoleName as string) || 'none';
   const isAdmin = userRole === 'admin' || (session?.globalRoles ?? []).includes('SUPER_ADMINISTRATOR') || (session?.globalRoles ?? []).includes('GLOBAL_ADMINISTRATOR');
+  const isSuper =
+    isAdmin ||
+    (session?.globalRoles ?? []).includes('GLOBAL_ADMIN') ||
+    (session?.roles ?? []).includes('Super Admin');
+
+  const handleDownloadMasterData = () => {
+    window.open(withBasePath('/api/proxy/master-data/export/all'), '_blank');
+  };
   const userPermissions = (session?.permissions as string[]) ?? [];
 
   const hasPerm = (permission?: string) => {
@@ -149,71 +160,70 @@ export default function AntdSidebarLayout({
       ],
     },
     {
-      key: 'warehouse',
-      icon: <ContainerOutlined />,
-      label: 'Warehouse',
+      key: 'operation',
+      icon: <SwapOutlined />,
+      label: 'Operation',
       children: [
+        {
+          key: '/admin/dandori/packing-schedule',
+          icon: <ScheduleOutlined />,
+          label: 'Dandori (Perintah Kerja)',
+          permission: 'PACKER.PACKING_REPORT_READ',
+        },
         {
           key: 'incoming',
           label: 'Incoming',
+          icon: <ContainerOutlined />,
           children: [
             { key: '/admin/incoming/2r', label: 'Incoming 2R', permission: 'PACKER.INCOMING2R_READ' },
             { key: '/admin/incoming/4r', label: 'Incoming 4R', permission: 'PACKER.INCOMING4R_READ' },
+            { key: '/admin/incoming/discrepancies', label: 'Rekap Selisih Supplier', permission: 'PACKER.INCOMING2R_READ' },
           ],
         },
         {
+          key: '/admin/packing-report',
+          icon: <FileDoneOutlined />,
+          label: 'Packing Report',
+          permission: 'PACKER.PACKING_REPORT_READ',
+        },
+        {
+          key: '/admin/production-problem',
+          icon: <ExclamationCircleOutlined />,
+          label: 'Production Problem',
+          permission: 'PACKER.PRODUCTION_PROBLEM_READ',
+        },
+        {
+          key: '/admin/delivery',
+          icon: <CarOutlined />,
+          label: 'Delivery Order',
+          permission: 'PACKER.DELIVERY_READ',
+        },
+        {
+          key: '/admin/scheduletruck',
+          icon: <CalendarOutlined />,
+          label: 'Schedule Truck',
+          permission: 'PACKER.SCHEDULE_TRUCK_READ',
+        },
+      ],
+    },
+    {
+      key: 'warehouse-logs',
+      icon: <HistoryOutlined />,
+      label: 'Warehouse & Logs',
+      children: [
+        {
           key: 'stock',
           label: 'Stock',
+          icon: <DatabaseOutlined />,
           children: [
             { key: '/admin/stock/2r', label: 'Stock 2R', permission: 'PACKER.STOCK_READ' },
             { key: '/admin/stock/4r', label: 'Stock 4R', permission: 'PACKER.STOCK_READ' },
           ],
         },
-        { key: '/admin/stock-opname', label: 'Stock Opname', permission: 'PACKER.STOCK_OPNAME_READ' },
-        { key: '/admin/traceability', label: 'Traceability (Tx)', permission: 'PACKER.TRACEABILITY_READ' },
+        { key: '/admin/stock-opname', icon: <FileDoneOutlined />, label: 'Stock Opname', permission: 'PACKER.STOCK_OPNAME_READ' },
+        { key: '/admin/traceability', icon: <HistoryOutlined />, label: 'Traceability (Tx)', permission: 'PACKER.TRACEABILITY_READ' },
+        { key: '/admin/salary', icon: <DollarOutlined />, label: 'Salary / Rekap', permission: 'PACKER.SALARY_READ' },
       ],
-    },
-    {
-      key: '/admin/packing-report',
-      icon: <FileDoneOutlined />,
-      label: 'Packing Report',
-      permission: 'PACKER.PACKING_REPORT_READ',
-    },
-    {
-      key: 'dandori-menu',
-      icon: <ScheduleOutlined />,
-      label: 'Dandori (Perintah Kerja)',
-      children: [
-        {
-          key: '/admin/dandori/packing-schedule',
-          label: 'Schedule Line (MP)',
-          permission: 'PACKER.PACKING_REPORT_READ',
-        },
-      ],
-    },
-    {
-      key: '/admin/delivery',
-      icon: <CarOutlined />,
-      label: 'Delivery Order',
-      permission: 'PACKER.DELIVERY_READ',
-    },
-    {
-      key: '/admin/scheduletruck',
-      icon: <CalendarOutlined />,
-      label: 'Schedule Truck',
-      permission: 'PACKER.SCHEDULE_TRUCK_READ',
-    },
-    {
-      key: '/admin/production-problem',
-      icon: <ExclamationCircleOutlined />,
-      label: 'Production Problem',
-      permission: 'PACKER.PRODUCTION_PROBLEM_READ',
-    },
-    {
-      key: '/admin/salary',
-      icon: <DollarOutlined />,
-      label: 'Salary / Rekap',
-      permission: 'PACKER.SALARY_READ',
     },
     {
       key: 'system-administration',
@@ -305,7 +315,7 @@ export default function AntdSidebarLayout({
             theme="dark"
             style={{ background: "transparent", padding: "4px 8px", borderRight: 0 }}
             selectedKeys={[pathname]}
-            defaultOpenKeys={['master-data', 'warehouse', 'system-administration']}
+            defaultOpenKeys={['master-data', 'operation', 'warehouse-logs', 'system-administration']}
             mode="inline"
             items={menuItems}
             onClick={(e) => {
@@ -349,7 +359,7 @@ export default function AntdSidebarLayout({
               <h2
                 style={{
                   fontFamily: "Arial, Helvetica, sans-serif",
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: 400,
                   margin: 0,
                   color: "white",
@@ -360,16 +370,37 @@ export default function AntdSidebarLayout({
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 10, height: 32 }}>
+              {isSuper && (
+                <Tooltip title="Super Admin: Export Seluruh Master Data DB (Excel Multi-Sheet)">
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<FileExcelOutlined />}
+                    onClick={handleDownloadMasterData}
+                    style={{
+                      backgroundColor: '#15803d',
+                      borderColor: '#15803d',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontWeight: 600,
+                      fontSize: 12,
+                      height: 28,
+                      borderRadius: 4,
+                      marginRight: 4,
+                    }}
+                  >
+                    <span className="hidden sm:inline">Export Master Data</span>
+                  </Button>
+                </Tooltip>
+              )}
               <span className="desktop-greeting" style={{ marginRight: 8, color: "white", fontSize: 13 }}>
                 Hello, {session?.user?.name || session?.user?.preferred_username || (session?.attributes as any)?.Name || 'User'}
               </span>
-              <Tag color={isAdmin ? "geekblue" : "default"} style={{ margin: 0, fontWeight: 600 }}>
-                {isAdmin ? "ADMIN" : "USER"}
-              </Tag>
               <Tooltip title="Notifications">
                 <span style={{ width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                   <Badge count={0}>
-                    <BellOutlined style={{ fontSize: 18, color: "white" }} />
+                    <BellOutlined style={{ fontSize: 20, color: "white" }} />
                   </Badge>
                 </span>
               </Tooltip>
@@ -379,7 +410,7 @@ export default function AntdSidebarLayout({
                   aria-label="Open credits and information"
                   onClick={() => setCreditsOpen(true)}
                   style={{ width: 32, height: 32, padding: 0 }}
-                  icon={<InfoCircleOutlined style={{ fontSize: 18, color: "white" }} />}
+                  icon={<InfoCircleOutlined style={{ fontSize: 20, color: "white" }} />}
                 />
               </Tooltip>
               <Dropdown
@@ -398,6 +429,21 @@ export default function AntdSidebarLayout({
                       label: `Role: ${userRole.toUpperCase()}`,
                       disabled: true,
                     },
+                    ...(isSuper
+                      ? [
+                          { type: "divider" as const },
+                          {
+                            key: "export-master-data",
+                            icon: <FileExcelOutlined style={{ color: "#15803d" }} />,
+                            label: (
+                              <span style={{ color: "#15803d", fontWeight: 600 }}>
+                                Download Master Data (Excel)
+                              </span>
+                            ),
+                            onClick: handleDownloadMasterData,
+                          },
+                        ]
+                      : []),
                     { type: "divider" },
                     {
                       key: "logout",
@@ -417,24 +463,29 @@ export default function AntdSidebarLayout({
             </div>
           </Header>
 
-          {/* Content Area: Consistent corporate styling */}
+          {/* Content Area: only Dashboard can scroll; all other pages are fixed & non-scrollable except inside data-table */}
           <Content
             style={{
-              margin: "16px 12px",
-              overflow: "auto",
+              margin: isDashboardPage ? "16px 14px" : "12px 14px",
+              overflow: isDashboardPage ? "auto" : "hidden",
               flex: 1,
               minHeight: 0,
+              display: "flex",
+              flexDirection: "column",
             }}
           >
             <div
               className="ansei-content-surface"
               style={{
-                padding: 18,
-                minHeight: "100%",
+                padding: isDashboardPage ? 18 : "12px 16px",
+                minHeight: isDashboardPage ? "100%" : "auto",
+                height: isDashboardPage ? "auto" : "100%",
+                flex: 1,
                 background: "#FCFCFA",
                 borderRadius: 6,
                 display: "flex",
                 flexDirection: "column",
+                overflow: isDashboardPage ? "visible" : "hidden",
               }}
             >
               {children}
@@ -447,7 +498,7 @@ export default function AntdSidebarLayout({
             style={{
               textAlign: "center",
               color: "white",
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: 400,
               position: "sticky",
               bottom: 0,

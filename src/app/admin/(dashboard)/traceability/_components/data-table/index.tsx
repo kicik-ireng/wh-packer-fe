@@ -189,7 +189,7 @@ export default function DataTable({ data, loading, onViewCard }: DataTableProps)
         })}
         pagination={{
           defaultPageSize: 15,
-          pageSizeOptions: ['15', '30', '50', '100'],
+          pageSizeOptions: ['15', '25', '50', '100'],
           showSizeChanger: true,
           showTotal: (total, range) => `${range[0]}-${range[1]} dari ${total} data`,
         }}

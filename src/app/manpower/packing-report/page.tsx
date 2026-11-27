@@ -59,6 +59,7 @@ export default function PackingReportPage() {
   const [loadingPackingReqNo, setLoadingPackingReqNo] = useState(false);
   const [incomingDataList, setIncomingDataList] = useState<any[]>([]);
   const [dandoriSchedule, setDandoriSchedule] = useState<any>(null);
+  const [lineTasks, setLineTasks] = useState<any[]>([]);
   const [checkingDandori, setCheckingDandori] = useState(false);
   const [dandoriChecked, setDandoriChecked] = useState(false);
 

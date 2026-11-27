@@ -11,6 +11,8 @@ import {
   AuditOutlined,
   RiseOutlined,
   FallOutlined,
+  UploadOutlined,
+  DownloadOutlined,
 } from '@ant-design/icons';
 import { useVuteqSso } from '@vuteq/sso-client-react/react';
 import { bffRequest } from '@/src/lib/client-api';
@@ -18,6 +20,8 @@ import ToolbarWrapper from '@/src/app/components/ToolbarWrapper';
 import ButtonToolbar from '@/src/app/components/ButtonToolbar';
 import DataTable, { type StockOpname } from './_components/data-table';
 import ModalCreate from './_components/modal-create';
+import { withBasePath } from '@/src/lib/base-path';
+import ModalStockAdjustSO from '@/src/app/components/ModalStockAdjustSO';
 
 interface OpnameSummary {
   totalAudited: number;
@@ -40,6 +44,7 @@ export default function StockOpnamePage() {
   const [loading, setLoading] = useState(false);
   const [selectedItem, setSelectedItem] = useState<StockOpname | undefined>(undefined);
   const [openCreate, setOpenCreate] = useState(false);
+  const [openAdjustSO, setOpenAdjustSO] = useState(false);
 
   const { session } = useVuteqSso();
   const userRole = (session?.roles?.[0] as string) || (session?.attributes?.RoleName as string) || 'none';
@@ -215,6 +220,18 @@ export default function StockOpnamePage() {
             loading={loading}
           />
           <ButtonToolbar
+            title="Export Stock (2R & 4R)"
+            icon={<DownloadOutlined />}
+            onClick={() => window.open(withBasePath('/api/proxy/stock/export/all'), '_blank')}
+            enable={true}
+          />
+          <ButtonToolbar
+            title="Upload Adjust Stock (SO)"
+            icon={<UploadOutlined />}
+            onClick={() => setOpenAdjustSO(true)}
+            enable={canUpdate || canCreate}
+          />
+          <ButtonToolbar
             title="Audit Stock Opname Baru"
             icon={<PlusOutlined />}
             onClick={() => setOpenCreate(true)}
@@ -263,6 +280,16 @@ export default function StockOpnamePage() {
         }}
         stock2R={stock2R}
         stock4R={stock4R}
+      />
+
+      <ModalStockAdjustSO
+        open={openAdjustSO}
+        onCancel={() => setOpenAdjustSO(false)}
+        onSuccess={() => {
+          setOpenAdjustSO(false);
+          fetchData();
+          fetchStocks();
+        }}
       />
     </div>
   );

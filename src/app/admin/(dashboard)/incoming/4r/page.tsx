@@ -8,6 +8,7 @@ import {
   EditOutlined,
   DeleteOutlined,
   UploadOutlined,
+  AuditOutlined,
 } from '@ant-design/icons';
 import { useVuteqSso } from '@vuteq/sso-client-react/react';
 import { bffRequest } from '@/src/lib/client-api';
@@ -16,6 +17,7 @@ import ButtonToolbar from '@/src/app/components/ButtonToolbar';
 import DataTable, { type Incoming4r } from './_components/data-table';
 import ModalCreate from './_components/modal-create';
 import ModalUpdate from './_components/modal-update';
+import ModalIncomingDiscrepancy from '../_components/ModalIncomingDiscrepancy';
 
 export default function Incoming4RPage() {
   const [data, setData] = useState<Incoming4r[]>([]);
@@ -23,6 +25,7 @@ export default function Incoming4RPage() {
   const [selectedItem, setSelectedItem] = useState<Incoming4r | undefined>(undefined);
   const [openCreate, setOpenCreate] = useState(false);
   const [openUpdate, setOpenUpdate] = useState(false);
+  const [openDiscrepancy, setOpenDiscrepancy] = useState(false);
 
   const { session } = useVuteqSso();
   const userRole = (session?.roles?.[0] as string) || (session?.attributes?.RoleName as string) || 'none';
@@ -122,6 +125,12 @@ export default function Incoming4RPage() {
             enable={canCreate}
           />
           <ButtonToolbar
+            title="Verifikasi Fisik / Selisih"
+            icon={<AuditOutlined />}
+            onClick={() => selectedItem && setOpenDiscrepancy(true)}
+            enable={Boolean(selectedItem)}
+          />
+          <ButtonToolbar
             title="Edit"
             icon={<EditOutlined />}
             onClick={() => selectedItem && setOpenUpdate(true)}
@@ -167,6 +176,10 @@ export default function Incoming4RPage() {
           setSelectedItem(item);
           setOpenUpdate(true);
         }}
+        onVerifyDiscrepancy={(item) => {
+          setSelectedItem(item);
+          setOpenDiscrepancy(true);
+        }}
         onDelete={handleDelete}
         canUpdate={canUpdate}
         canDelete={canDelete}
@@ -188,6 +201,16 @@ export default function Incoming4RPage() {
         onCancel={() => setOpenUpdate(false)}
         onSuccess={() => {
           setOpenUpdate(false);
+          fetchData();
+        }}
+      />
+
+      <ModalIncomingDiscrepancy
+        open={openDiscrepancy}
+        item={selectedItem ? { ...selectedItem, type: '4R' } : null}
+        onCancel={() => setOpenDiscrepancy(false)}
+        onSuccess={() => {
+          setOpenDiscrepancy(false);
           fetchData();
         }}
       />
